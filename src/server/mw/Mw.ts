@@ -17,6 +17,23 @@ export interface MwFactory {
 export abstract class Mw {
     protected name = 'Mw';
 
+    protected static closeSocket(socket: WS | Multiplexer, code?: number, reason?: string): void {
+        const trimmed = reason ? Mw.trimCloseReason(reason) : undefined;
+        if (typeof code === 'number') {
+            socket.close(code, trimmed);
+            return;
+        }
+        socket.close();
+    }
+
+    private static trimCloseReason(reason: string): string {
+        let trimmed = reason;
+        while (Buffer.byteLength(trimmed, 'utf8') > 123) {
+            trimmed = trimmed.slice(0, -1);
+        }
+        return trimmed;
+    }
+
     public static processChannel(_ws: Multiplexer, _code: string, _data?: ArrayBuffer): Mw | undefined {
         return;
     }
@@ -48,7 +65,7 @@ export abstract class Mw {
     public release(): void {
         const { readyState, CLOSED, CLOSING } = this.ws;
         if (readyState !== CLOSED && readyState !== CLOSING) {
-            this.ws.close();
+            Mw.closeSocket(this.ws);
         }
     }
 }

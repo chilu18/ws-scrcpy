@@ -7,6 +7,7 @@ import { ToolBoxElement } from '../../toolbox/ToolBoxElement';
 import { ToolBoxCheckbox } from '../../toolbox/ToolBoxCheckbox';
 import { StreamClientScrcpy } from '../client/StreamClientScrcpy';
 import { BasePlayer } from '../../player/BasePlayer';
+import { ACTION } from '../../../common/Action';
 
 const BUTTONS = [
     {
@@ -74,6 +75,17 @@ export class GoogToolBox extends ToolBox {
             button.addEventListener('mouseup', handler);
             return button;
         });
+        const devtools = new ToolBoxButton('Open devtools', SvgImage.Icon.SETTINGS);
+        devtools.addEventListener('click', () => {
+            const hash = location.hash.replace(/^#!/, '');
+            const params = new URLSearchParams(hash);
+            params.set('action', ACTION.DEVTOOLS);
+            params.set('udid', udid);
+            const url = `${location.origin}${location.pathname}#!${params.toString()}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        });
+        elements.push(devtools);
+
         if (player.supportsScreenshot) {
             const screenshot = new ToolBoxButton('Take screenshot', SvgImage.Icon.CAMERA);
             screenshot.addEventListener('click', () => {

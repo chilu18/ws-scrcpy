@@ -1,7 +1,7 @@
 import { WebsocketProxy } from '../../mw/WebsocketProxy';
 import { AdbUtils } from '../AdbUtils';
 import WS from 'ws';
-import { RequestParameters } from '../../mw/Mw';
+import { Mw, RequestParameters } from '../../mw/Mw';
 import { ACTION } from '../../../common/Action';
 
 export class WebsocketProxyOverAdb extends WebsocketProxy {
@@ -32,15 +32,15 @@ export class WebsocketProxyOverAdb extends WebsocketProxy {
             return;
         }
         if (typeof remote !== 'string' || !remote) {
-            ws.close(4003, `[${this.TAG}] Invalid value "${remote}" for "remote" parameter`);
+            Mw.closeSocket(ws, 4003, `[${this.TAG}] Invalid value "${remote}" for "remote" parameter`);
             return;
         }
         if (typeof udid !== 'string' || !udid) {
-            ws.close(4003, `[${this.TAG}] Invalid value "${udid}" for "udid" parameter`);
+            Mw.closeSocket(ws, 4003, `[${this.TAG}] Invalid value "${udid}" for "udid" parameter`);
             return;
         }
         if (path && typeof path !== 'string') {
-            ws.close(4003, `[${this.TAG}] Invalid value "${path}" for "path" parameter`);
+            Mw.closeSocket(ws, 4003, `[${this.TAG}] Invalid value "${path}" for "path" parameter`);
             return;
         }
         return this.createProxyOverAdb(ws, udid, remote, path);
@@ -55,7 +55,7 @@ export class WebsocketProxyOverAdb extends WebsocketProxy {
             .catch((e) => {
                 const msg = `[${this.TAG}] Failed to start service: ${e.message}`;
                 console.error(msg);
-                ws.close(4005, msg);
+                Mw.closeSocket(ws, 4005, msg);
             });
         return service;
     }

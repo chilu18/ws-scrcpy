@@ -5,6 +5,9 @@ import { CloseEventClass } from './CloseEventClass';
 export class Message {
     public static parse(buffer: ArrayBuffer): Message {
         const view = Buffer.from(buffer);
+        if (view.byteLength < 5) {
+            throw new Error(`Invalid multiplexer frame length: ${view.byteLength}`);
+        }
 
         const type: MessageType = view.readUInt8(0);
         const channelId = view.readUInt32LE(1);
@@ -45,10 +48,13 @@ export class Message {
         let reason: string | undefined;
         if (this.data && this.data.byteLength) {
             const buffer = Buffer.from(this.data);
-            code = buffer.readUInt16LE(0);
-            if (buffer.byteLength > 6) {
+            if (buffer.byteLength >= 2) {
+                code = buffer.readUInt16LE(0);
+            }
+            if (buffer.byteLength >= 6) {
                 const length = buffer.readUInt32LE(2);
-                reason = Util.utf8ByteArrayToString(buffer.slice(6, 6 + length));
+                const end = Math.min(buffer.byteLength, 6 + length);
+                reason = Util.utf8ByteArrayToString(buffer.slice(6, end));
             }
         }
         return new CloseEventClass('close', {

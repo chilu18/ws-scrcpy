@@ -13,14 +13,12 @@ import * as crypto from 'crypto';
 import { DeviceState } from '../../../common/DeviceState';
 
 export class ControlCenter extends BaseControlCenter<GoogDeviceDescriptor> implements Service {
-    private static readonly defaultWaitAfterError = 1000;
     private static instance?: ControlCenter;
 
     private initialized = false;
     private client: AdbKitClient = AdbExtended.createClient();
     private tracker?: Tracker;
-    private waitAfterError = 1000;
-    private restartTimeoutId?: Timeout;
+    private pollingIntervalId?: Timeout;
     private deviceMap: Map<string, Device> = new Map();
     private descriptors: Map<string, GoogDeviceDescriptor> = new Map();
     private readonly id: string;
@@ -42,20 +40,17 @@ export class ControlCenter extends BaseControlCenter<GoogDeviceDescriptor> imple
         return !!ControlCenter.instance;
     }
 
-    private restartTracker = (): void => {
-        if (this.restartTimeoutId) {
-            return;
-        }
-        console.log(`Device tracker is down. Will try to restart in ${this.waitAfterError}ms`);
-        this.restartTimeoutId = setTimeout(() => {
-            this.stopTracker();
-            this.waitAfterError *= 1.2;
-            this.init();
-        }, this.waitAfterError);
+    private onTrackerEnd = (): void => {
+        console.error('Android device tracker ended');
+        this.enablePollingFallback();
+    };
+
+    private onTrackerError = (error: Error): void => {
+        console.error(`Android device tracker error: ${error.message}`);
+        this.enablePollingFallback();
     };
 
     private onChangeSet = (changes: TrackerChangeSet): void => {
-        this.waitAfterError = ControlCenter.defaultWaitAfterError;
         if (changes.added.length) {
             for (const item of changes.added) {
                 const { id, type } = item;
@@ -82,6 +77,45 @@ export class ControlCenter extends BaseControlCenter<GoogDeviceDescriptor> imple
         this.emit('device', descriptor);
     };
 
+    private stopPolling(): void {
+        if (this.pollingIntervalId) {
+            clearInterval(this.pollingIntervalId);
+            this.pollingIntervalId = undefined;
+        }
+    }
+
+    private enablePollingFallback(): void {
+        this.stopTracker();
+        if (this.pollingIntervalId) {
+            return;
+        }
+        console.log('Falling back to adb device polling');
+        this.pollDevices().catch((error: Error) => {
+            console.error(`Error: Failed to poll devices. ${error.message}`);
+        });
+        this.pollingIntervalId = setInterval(() => {
+            this.pollDevices().catch((error: Error) => {
+                console.error(`Error: Failed to poll devices. ${error.message}`);
+            });
+        }, 2000);
+        this.initialized = true;
+    }
+
+    private async pollDevices(): Promise<void> {
+        const list = await this.client.listDevices();
+        const seen = new Set<string>();
+        list.forEach((device) => {
+            const { id, type } = device;
+            seen.add(id);
+            this.handleConnected(id, type);
+        });
+        this.deviceMap.forEach((device, udid) => {
+            if (!seen.has(udid) && device.descriptor.state !== DeviceState.DISCONNECTED) {
+                this.handleConnected(udid, DeviceState.DISCONNECTED);
+            }
+        });
+    }
+
     private handleConnected(udid: string, state: string): void {
         let device = this.deviceMap.get(udid);
         if (device) {
@@ -95,14 +129,13 @@ export class ControlCenter extends BaseControlCenter<GoogDeviceDescriptor> imple
 
     public async init(): Promise<void> {
         if (this.initialized) {
+            if (this.pollingIntervalId) {
+                await this.pollDevices();
+            }
             return;
         }
         this.tracker = await this.startTracker();
-        const list = await this.client.listDevices();
-        list.forEach((device) => {
-            const { id, type } = device;
-            this.handleConnected(id, type);
-        });
+        await this.pollDevices();
         this.initialized = true;
     }
 
@@ -112,16 +145,16 @@ export class ControlCenter extends BaseControlCenter<GoogDeviceDescriptor> imple
         }
         const tracker = await this.client.trackDevices();
         tracker.on('changeSet', this.onChangeSet);
-        tracker.on('end', this.restartTracker);
-        tracker.on('error', this.restartTracker);
+        tracker.on('end', this.onTrackerEnd);
+        tracker.on('error', this.onTrackerError);
         return tracker;
     }
 
     private stopTracker(): void {
         if (this.tracker) {
             this.tracker.off('changeSet', this.onChangeSet);
-            this.tracker.off('end', this.restartTracker);
-            this.tracker.off('error', this.restartTracker);
+            this.tracker.off('end', this.onTrackerEnd);
+            this.tracker.off('error', this.onTrackerError);
             this.tracker.end();
             this.tracker = undefined;
         }
@@ -152,6 +185,7 @@ export class ControlCenter extends BaseControlCenter<GoogDeviceDescriptor> imple
     }
 
     public release(): void {
+        this.stopPolling();
         this.stopTracker();
     }
 

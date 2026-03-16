@@ -102,7 +102,9 @@ const front: webpack.Configuration = {
             template: path.join(PROJECT_ROOT, '/src/public/index.html'),
             inject: 'head',
         }),
-        new MiniCssExtractPlugin(),
+        new MiniCssExtractPlugin({
+            filename: 'main.[contenthash].css',
+        }),
         new webpack.ProvidePlugin({
             Buffer: ['buffer', 'Buffer'],
         }),
@@ -114,7 +116,8 @@ const front: webpack.Configuration = {
         extensions: ['.tsx', '.ts', '.js'],
     },
     output: {
-        filename: 'bundle.js',
+        clean: true,
+        filename: 'bundle.[contenthash].js',
         path: CLIENT_DIST_PATH,
     },
 };

@@ -17,7 +17,7 @@ export class WebsocketProxy extends Mw {
         }
         const wsString = url.searchParams.get('ws');
         if (!wsString) {
-            ws.close(4003, `[${this.TAG}] Invalid value "${ws}" for "ws" parameter`);
+            Mw.closeSocket(ws, 4003, `[${this.TAG}] Invalid value "${ws}" for "ws" parameter`);
             return;
         }
         return this.createProxy(ws, wsString);
@@ -28,7 +28,7 @@ export class WebsocketProxy extends Mw {
         service.init(remoteUrl).catch((e) => {
             const msg = `[${this.TAG}] Failed to start service: ${e.message}`;
             console.error(msg);
-            ws.close(4005, msg);
+            Mw.closeSocket(ws, 4005, msg);
         });
         return service;
     }
@@ -55,12 +55,12 @@ export class WebsocketProxy extends Mw {
         };
         remoteSocket.onclose = (e) => {
             if (this.ws.readyState === this.ws.OPEN) {
-                this.ws.close(e.wasClean ? 1000 : 4010);
+                Mw.closeSocket(this.ws, e.wasClean ? 1000 : 4010);
             }
         };
         remoteSocket.onerror = (e) => {
             if (this.ws.readyState === this.ws.OPEN) {
-                this.ws.close(4011, e.message);
+                Mw.closeSocket(this.ws, 4011, e.message);
             }
         };
     }

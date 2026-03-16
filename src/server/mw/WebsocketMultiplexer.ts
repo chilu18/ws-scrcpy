@@ -24,7 +24,7 @@ export class WebsocketMultiplexer extends Mw {
         service.init().catch((e) => {
             const msg = `[${this.TAG}] Failed to start service: ${e.message}`;
             console.error(msg);
-            ws.close(4005, msg);
+            Mw.closeSocket(ws, 4005, msg);
         });
         return service;
     }
@@ -66,7 +66,7 @@ export class WebsocketMultiplexer extends Mw {
             }
         }
         if (!processed) {
-            channel.close(4002, `[${WebsocketMultiplexer.TAG}] Unsupported request`);
+            Mw.closeSocket(channel, 4002, `[${WebsocketMultiplexer.TAG}] Unsupported request`);
         }
     }
 
